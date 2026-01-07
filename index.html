@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>聖誕任務大挑戰 - 教師分析版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --christmas-green: #166534;
+            --christmas-red: #dc2626;
+            --christmas-gold: #facc15;
+        }
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: var(--christmas-green);
+            color: white;
+            touch-action: manipulation;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .option-button {
+            transition: all 0.2s;
+            border: 2px solid var(--christmas-gold);
+            min-height: 70px;
+            font-size: 1.2rem;
+            width: 100%;
+            display: block;
+            text-align: left;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            margin-bottom: 0.5rem;
+        }
+        .option-button:active:not(:disabled) {
+            background-color: var(--christmas-red);
+            transform: scale(0.98);
+        }
+        .correct-answer {
+            background-color: #22c55e !important;
+            border-color: white !important;
+        }
+        .wrong-answer {
+            background-color: #ef4444 !important;
+            animation: shake 0.4s;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+        .stat-card {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            padding: 10px 15px;
+            border: 1px solid rgba(250, 204, 21, 0.3);
+        }
+        /* 報告表專用樣式 */
+        .report-row {
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 8px 0;
+        }
+        .tag-perfect { background: #15803d; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+        .tag-good { background: #b45309; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+        .tag-guess { background: #b91c1c; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+    <div id="app-container" class="w-full max-w-xl bg-gray-900 rounded-3xl p-6 shadow-2xl border-4 border-yellow-500 m-2">
+        <header class="text-center mb-4">
+            <h1 class="text-2xl md:text-3xl font-bold text-red-500 mb-2">🎄 聖誕任務大挑戰 🎅</h1>
+            <div class="flex justify-between items-center mb-4 gap-2">
+                <div class="stat-card flex-1">
+                    <span id="progress-info" class="text-sm font-bold">進度：0 / 12</span>
+                </div>
+                <div class="stat-card flex-1">
+                    <span id="score-info" class="text-sm font-bold">得分：0</span>
+                </div>
+            </div>
+            <div id="timer-display" class="text-4xl md:text-5xl font-mono text-yellow-400 bg-black p-3 rounded-xl border-2 border-gray-700 shadow-inner">
+                00:00
+            </div>
+        </header>
+
+        <main id="game-area">
+            <!-- 初始準備畫面 -->
+            <div id="setup-screen" class="text-center">
+                <div class="bg-green-800 p-6 md:p-8 rounded-2xl mb-6 text-center border border-green-600">
+                    <p class="text-xl font-bold leading-relaxed">
+                        準備好挑戰隨機關卡了嗎？<br>
+                        <span class="text-sm text-yellow-200">完成後將產生詳細的「任務報告表」</span>
+                    </p>
+                </div>
+                <button onclick="startGame()" class="option-button bg-red-600 text-center font-black text-2xl shadow-lg border-none py-6">點我開始任務</button>
+            </div>
+
+            <!-- 題目畫面 -->
+            <div id="question-screen" class="hidden">
+                <div class="bg-green-800 p-5 rounded-2xl mb-4 shadow-inner border border-green-600">
+                    <div id="question-text" class="text-lg md:text-xl font-bold leading-relaxed">
+                        正在載入題目...
+                    </div>
+                    <p id="msg-box" class="text-yellow-300 font-bold h-6 text-sm mt-3 text-center"></p>
+                </div>
+                <div id="options-grid" class="space-y-3"></div>
+            </div>
+        </main>
+
+        <!-- 密碼解鎖畫面 -->
+        <div id="password-screen" class="hidden text-center py-4">
+            <div class="bg-red-900/50 p-6 rounded-2xl border-2 border-red-500">
+                <h3 class="text-xl font-bold text-white mb-2">🚪 任務門鎖住了</h3>
+                <p class="text-yellow-300 mb-4 font-bold text-base">時間已暫停，請向老師詢問密碼</p>
+                <input type="number" pattern="\d*" id="pw-input" placeholder="輸入數字密碼" class="bg-black text-white border-2 border-yellow-500 px-4 py-4 rounded-xl text-center text-3xl w-full mb-4 focus:outline-none">
+                <button onclick="checkPassword()" class="bg-yellow-500 text-black font-black px-8 py-4 rounded-xl text-xl w-full shadow-lg">解鎖並繼續計時</button>
+                <p id="pw-error" class="text-red-400 mt-3 font-bold h-6"></p>
+            </div>
+        </div>
+
+        <!-- 結算畫面 -->
+        <div id="result-screen" class="hidden text-center py-4">
+            <h2 class="text-3xl font-black text-yellow-400 mb-2">任務圓滿達成！</h2>
+            <div id="final-stat" class="mb-4"></div>
+            
+            <!-- 學生答題分析報告 (後台功能) -->
+            <div class="bg-gray-800 rounded-2xl p-4 text-left border border-gray-600 overflow-hidden">
+                <h3 class="text-lg font-bold text-blue-400 mb-3 flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                    教師專用分析報告
+                </h3>
+                <div id="report-container" class="max-h-64 overflow-y-auto pr-2 space-y-1 text-sm">
+                    <!-- 動態生成報告內容 -->
+                </div>
+            </div>
+
+            <button onclick="location.reload()" class="mt-6 bg-blue-600 px-8 py-4 rounded-full text-lg font-bold shadow-xl w-full">重新挑戰</button>
+        </div>
+    </div>
+
+    <script>
+        const rawQuizData = [
+            { q: "聖誕老公公在地圖上標記了兩個村莊，小精靈用直尺測量地圖上的距離，起點對準刻度 5，終點剛好在刻度 13。請問這兩個村莊在地圖上的距離是多少公分？", options: ["13 公分", "18 公分", "8 公分", "9 公分"], answer: 2 },
+            { q: "聖誕老公公的雪橇旁邊壞了，需要一根長 2 公尺 5 公分木條做成材料來修理好，這根木條也可以說是多少公分？", options: ["2500 公分", "25 公分", "250 公分", "205 公分"], answer: 3 },
+            { q: "聖誕老公公要在一張長 10 公分、寬 8 公分長方形卡片四周貼上金線作為裝飾，請問他至少需要多少公分的金線？", options: ["18 公分", "36 公分", "28 公分", "80 公分"], answer: 1 },
+            { q: "雪橇上原本有 800 個禮物。第一站送出了 245 個，第二站送出了 155 個，請問現在雪橇上還剩下幾個禮物？", options: ["400 個", "600 個", "555 個", "410 個"], answer: 0 },
+            { q: "聖誕老公公的鬍子，用 2 公分的迴紋針量要 8 個才剛好量完，如果改用 4 公分的橡皮擦來量，需要幾個才能剛好量完？", options: ["2 個", "8 個", "10 個", "4 個"], answer: 3 },
+            { q: "小精靈準備了 500 顆糖。先分給馴鹿 120 顆，後來又從糖果店買了 250 顆，現在小精靈手上有幾顆糖果？", options: ["130 顆", "630 顆", "130 顆", "870 顆"], answer: 1 },
+            { q: "小仙子要裝飾一個正方形的窗戶，已知其中一個邊長是 9 公分。如果要繞著窗戶貼一圈彩帶裝飾，請問彩帶至少要多少公分？", options: ["9 公分", "18 公分", "36 公分", "27 公分"], answer: 2 },
+            { q: "聖誕老公公分牛奶給小精靈喝。請問當我們說一個杯子裝滿牛奶時，這個杯子所能容納的最大水量，在數學上稱為什麼？", options: ["重量", "高度", "長度", "容量"], answer: 3 },
+            { q: "聖誕老公公有兩罐飲料要倒進相同容量的杯子裡：甲罐倒出來可以裝滿 4 杯，乙罐倒出來可以裝滿 9 杯。請問甲和乙哪一個容器裝的水比較多？", options: ["甲", "乙", "一樣多", "看不出來"], answer: 1 },
+            { q: "聖誕老公公從晚上 8 點 15 分開始送禮物，一直到晚上 11 點 15 分才送完第一區。請問他花了多久時間？", options: ["2 小時", "3 小時", "5 小時", "4 小時"], answer: 1 },
+            { q: "小精靈烤薑餅人一共花了 2 小時。如果薑餅人是在下午 2 時 30 分烤好的，請問小精靈是從幾時幾分開始做的？", options: ["下午 3 時 30 分", "下午 4 時 30 分", "下午 1 時 30 分", "下午 12 時 30 分"], answer: 3 },
+            { q: "聖誕老公公正在看時鐘，長針指向 11 刻度再過 4 小格，短針接近 12，這代表是 11 時 59 分。請問再過 1 分鐘後是幾時？", options: ["12 時 0 分", "11 時 60 分", "1 時 0 分", "12 時 59 分"], answer: 0 }
+        ];
+
+        let currentIdx = 0;
+        let score = 0;
+        let totalSeconds = 0; 
+        let timerInterval = null;
+        let attempts = 0;
+        let unlockedStages = 0;
+        let shuffledData = [];
+        const passwords = ["1", "2", "2", "5"];
+        
+        // 新增：儲存每題的作答分析
+        let quizLogs = [];
+
+        function startGame() {
+            shuffledData = [...rawQuizData].sort(() => Math.random() - 0.5);
+            currentIdx = 0;
+            score = 0;
+            totalSeconds = 0;
+            unlockedStages = 0;
+            quizLogs = []; // 初始化日誌
+            
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('question-screen').classList.remove('hidden');
+            
+            loadQuestion();
+            startCounting();
+        }
+
+        function startCounting() {
+            if(timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                totalSeconds++;
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function stopCounting() {
+            clearInterval(timerInterval);
+        }
+
+        function updateTimerDisplay() {
+            const mins = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+            const secs = String(totalSeconds % 60).padStart(2, '0');
+            document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+        }
+
+        function loadQuestion() {
+            if(currentIdx >= shuffledData.length) {
+                endGame();
+                return;
+            }
+
+            let requiredUnlocks = Math.floor(currentIdx / 3);
+            if (unlockedStages < requiredUnlocks && unlockedStages < passwords.length) {
+                showPasswordScreen();
+                return;
+            }
+
+            attempts = 0;
+            const data = shuffledData[currentIdx];
+            document.getElementById('progress-info').textContent = `進度：${currentIdx + 1} / 12`;
+            document.getElementById('score-info').textContent = `得分：${score}`;
+            document.getElementById('msg-box').textContent = "";
+            
+            const qArea = document.getElementById('question-text');
+            const optionsArea = document.getElementById('options-grid');
+            
+            qArea.textContent = `${currentIdx + 1}. ${data.q}`;
+            optionsArea.innerHTML = "";
+
+            data.options.forEach((text, i) => {
+                const btn = document.createElement('button');
+                btn.className = "option-button bg-gray-800 text-white font-bold shadow-md";
+                btn.textContent = `${String.fromCharCode(65+i)}. ${text}`;
+                btn.onclick = () => checkAnswer(i, btn);
+                optionsArea.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(idx, btn) {
+            const data = shuffledData[currentIdx];
+            const buttons = document.querySelectorAll('.option-button');
+            
+            if(idx === data.answer) {
+                btn.classList.add('correct-answer');
+                buttons.forEach(b => b.onclick = null);
+                
+                // 記錄結果
+                quizLogs.push({
+                    question: data.q.substring(0, 15) + "...",
+                    tries: attempts + 1,
+                    status: (attempts === 0) ? "完美" : (attempts === 1 ? "良好" : "猜測")
+                });
+
+                let gain = (attempts === 0) ? 10 : ((attempts === 1) ? 5 : 2);
+                score += gain;
+                document.getElementById('msg-box').textContent = `正確！獲得 ${gain} 分 🎅`;
+                setTimeout(() => { currentIdx++; loadQuestion(); }, 1200);
+            } else {
+                btn.classList.add('wrong-answer');
+                btn.disabled = true;
+                attempts++;
+                
+                totalSeconds += 5;
+                updateTimerDisplay();
+                
+                document.getElementById('msg-box').textContent = "答錯了！加 5 秒 ❄️";
+                
+                // 如果嘗試 3 次都錯，自動揭曉答案並記錄
+                if(attempts >= 3) {
+                    quizLogs.push({
+                        question: data.q.substring(0, 15) + "...",
+                        tries: 3,
+                        status: "失敗"
+                    });
+                    buttons.forEach(b => b.onclick = null);
+                    const correctBtn = buttons[data.answer];
+                    if (correctBtn) correctBtn.classList.add('correct-answer');
+                    setTimeout(() => { currentIdx++; loadQuestion(); }, 2000);
+                }
+            }
+        }
+
+        function showPasswordScreen() {
+            stopCounting();
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('password-screen').classList.remove('hidden');
+            document.getElementById('pw-input').value = "";
+            document.getElementById('pw-error').textContent = "";
+        }
+
+        function checkPassword() {
+            const input = document.getElementById('pw-input').value.trim();
+            const correctPw = passwords[unlockedStages];
+            if (input === correctPw) {
+                unlockedStages++;
+                document.getElementById('password-screen').classList.add('hidden');
+                document.getElementById('question-screen').classList.remove('hidden');
+                loadQuestion();
+                startCounting();
+            } else {
+                document.getElementById('pw-error').textContent = "密碼錯誤，再試一次！";
+                document.getElementById('pw-input').value = "";
+            }
+        }
+
+        function endGame() {
+            stopCounting();
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            
+            const finalTime = document.getElementById('timer-display').textContent;
+            document.getElementById('final-stat').innerHTML = `
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-gray-800 p-3 rounded-xl border border-yellow-500/30">
+                        <p class="text-gray-400 text-xs">總積分</p>
+                        <p class="text-2xl font-black text-yellow-400">${score}</p>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded-xl border border-yellow-500/30">
+                        <p class="text-gray-400 text-xs">總用時</p>
+                        <p class="text-2xl font-mono text-white">${finalTime}</p>
+                    </div>
+                </div>
+            `;
+
+            // 生成報告表
+            const reportContainer = document.getElementById('report-container');
+            reportContainer.innerHTML = quizLogs.map((log, i) => {
+                let tagClass = "tag-guess";
+                let statusText = `嘗試 ${log.tries} 次`;
+                if(log.status === "完美") tagClass = "tag-perfect";
+                if(log.status === "良好") tagClass = "tag-good";
+                
+                return `
+                    <div class="report-row flex justify-between items-center">
+                        <div class="truncate w-1/2 text-gray-300">第 ${i+1} 題: ${log.question}</div>
+                        <div class="${tagClass}">${statusText}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
